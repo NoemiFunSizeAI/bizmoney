@@ -122,3 +122,8 @@ export function displayDate(date: string | null) {
   return date ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
     .format(new Date(`${date}T12:00:00Z`)) : "Not set";
 }
+
+export function shortDate(date: string | null) {
+  return date ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
+    .format(new Date(`${date}T12:00:00Z`)) : "Not set";
+}

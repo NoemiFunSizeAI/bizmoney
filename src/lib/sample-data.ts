@@ -20,6 +20,8 @@ export const samples: Sample[] = [
   { name: "BizMoney", website: null, category: "Other", status: "Active", cost: "0", tags: ["Reyes Business Advisory"] },
   { name: "Make", website: "https://make.com", category: "Automation", status: "Cancel pending", cost: "9", tags: ["Unlocked AI"] },
   { name: "Affinity", website: "https://affinity.serif.com", category: "Creative", status: "Active", cost: "69", cycle: "one-time", tags: ["Personal brand"] },
+  { name: "Descript", website: "https://descript.com", category: "Voice", status: "Trial", cost: "0", trialDays: 60, afterTrial: "24", tags: ["Personal brand"] },
+  { name: "Gamma", website: "https://gamma.app", category: "Productivity", status: "Trial", cost: "0", trialDays: 90, afterTrial: "15", tags: ["Unlocked AI"] },
 ];
 
 export function demoServices() {
@@ -46,15 +48,20 @@ export function demoServices() {
 }
 
 export function createDemoSnapshot(): Snapshot { return buildDemoSnapshot(); }
-export function restoreDemoSnapshot(): Snapshot {
-  const saved = JSON.parse(localStorage.getItem("bizmoney-demo-v1") ?? "null");
-  if (saved?.services?.length === 11 && !saved.services.some((service: { name: string }) => service.name === "BizMoney")) {
-    const fresh = buildDemoSnapshot();
-    const sample = fresh.services.find((service) => service.name === "BizMoney");
-    saved.services.push(sample);
-    localStorage.setItem("bizmoney-demo-v1", JSON.stringify(saved));
-  }
-  return saved ?? buildDemoSnapshot();
+export function restoreDemoSnapshot(): Snapshot { return buildDemoSnapshot(); }
+
+// Saves made before a sample was added contain only legacy names; top those up once.
+const LEGACY_SAMPLE_NAMES = [
+  "ChatGPT", "Claude", "Canva", "Runway", "ElevenLabs", "Vercel", "Zapier",
+  "Notion", "Google Workspace", "BizMoney", "Make", "Affinity",
+];
+
+export function migrateDemoSnapshot(snapshot: Snapshot): Snapshot {
+  if (!snapshot.services.length ||
+      !snapshot.services.every((service) => LEGACY_SAMPLE_NAMES.includes(service.name))) return snapshot;
+  const fresh = buildDemoSnapshot();
+  const missing = fresh.services.filter((service) => !snapshot.services.some((existing) => existing.id === service.id));
+  return missing.length ? { ...snapshot, services: [...snapshot.services, ...missing] } : snapshot;
 }
 
 function buildDemoSnapshot(): Snapshot {
@@ -82,7 +89,7 @@ function buildDemoSnapshot(): Snapshot {
     categories, statuses, businessTags,
     services: samples.map((sample, index) => ({
       id: id(9, index), name: sample.name, website: sample.website, logoUrl: null,
-      planName: ["Plus", "Pro", "Pro", "Standard trial", "Creator trial", "Hobby", "Professional", "Plus", "Business Starter", "Free", "Core", "Universal license"][index],
+      planName: ["Plus", "Pro", "Pro", "Standard trial", "Creator trial", "Hobby", "Professional", "Plus", "Business Starter", "Free", "Core", "Universal license", "Standard trial", "Pro"][index] ?? null,
       cost: sample.cost, currency: "USD", billingCycle: sample.cycle ?? "monthly",
       startDate: date(-30), paymentMethodNickname: "Business Visa", loginEmail: null,
       notes: "Illustrative sample data. Edit this service to try BizMoney.",

@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUpIcon, ArrowDownIcon, PencilSimpleIcon, PlusIcon, CheckIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowUpIcon, ArrowDownIcon, PencilSimpleIcon, PlusIcon, CheckIcon, XIcon, ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
 import { statusKinds, type Category, type BusinessTag, type Status, type Snapshot, type Mutation, type LookupList } from "@/lib/model";
 
-export function Settings({ data, onChange }: { data: Snapshot; onChange: (change: Mutation, message: string) => Promise<void> }) {
+export function Settings({ data, onChange, isDemo = false, onResetDemo }: { data: Snapshot; onChange: (change: Mutation, message: string) => Promise<void>; isDemo?: boolean; onResetDemo?: () => void }) {
   const [tab, setTab] = useState<LookupList>("categories");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,6 +41,13 @@ export function Settings({ data, onChange }: { data: Snapshot; onChange: (change
           <LookupEditor key={`new-${tab}-${rows.length}`} list={tab} busy={busy} save={change} sortOrder={rows.length ? Math.max(...rows.map((r) => r.sortOrder)) + 1 : 0} />
         </section>
       </div>
+      {isDemo && onResetDemo && (
+        <section className="settings-panel demo-panel" aria-labelledby="demo-heading">
+          <div className="section-heading"><div><h2 id="demo-heading">Demo workspace</h2><p>You’re exploring with sample data. Everything you change stays in this browser.</p></div></div>
+          <button type="button" className="button secondary" onClick={onResetDemo}><ArrowCounterClockwiseIcon size={16} />Reset demo data</button>
+          <p className="helper">Restores the original sample services, categories, tags, and statuses, and removes uploaded logos.</p>
+        </section>
+      )}
     </>
   );
 }

@@ -2,12 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowUpRightIcon, PlusIcon, MagnifyingGlassIcon, SlidersHorizontalIcon, CalendarBlankIcon, ArrowRightIcon, CheckCircleIcon } from "@phosphor-icons/react";
+import { ArrowUpRightIcon, PlusIcon, MagnifyingGlassIcon, SlidersHorizontalIcon, CalendarBlankIcon, WarningOctagonIcon, ArrowRightIcon, CheckCircleIcon } from "@phosphor-icons/react";
+import Decimal from "decimal.js";
 import { formatMoney, monthlyCost, monthlyTotals } from "@/lib/billing";
-import { displayDate, offsetDate, values, type Service, type Snapshot } from "@/lib/model";
+import { displayDate, shortDate, values, type Service, type Snapshot } from "@/lib/model";
+import { moneyAtRisk, overdueTrialDeadlines, upcomingDecisions } from "@/lib/decisions";
 import { ServiceLogo } from "./service-logo";
 
-export function Dashboard({ data, href }: { data: Snapshot; href: (params?: Record<string, string>) => string }) {
+export function Dashboard({ data, href, onUpdateService }: {
+  data: Snapshot;
+  href: (params?: Record<string, string>) => string;
+  onUpdateService: (service: Service, message: string) => void;
+}) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
@@ -22,13 +28,23 @@ export function Dashboard({ data, href }: { data: Snapshot; href: (params?: Reco
   })));
   const activeCount = data.services.filter((s) => statuses.get(s.statusId)?.kind === "active").length;
   const trialCount = data.services.filter((s) => statuses.get(s.statusId)?.kind === "trial").length;
+  const trialServices = data.services
+    .filter((s) => statuses.get(s.statusId)?.kind === "trial" && s.trialEnd)
+    .sort((a, b) => (a.trialEnd ?? "").localeCompare(b.trialEnd ?? ""));
   const today = new Date().toISOString().slice(0, 10);
-  const due = data.services.filter((s) => {
-    const kind = statuses.get(s.statusId)?.kind;
-    if (kind === "cancelled" || kind === "paused") return false;
-    const deadline = s.hasTrial && kind === "trial" ? s.cancelBy : s.nextRenewalDate;
-    return deadline && deadline <= offsetDate(today, 7) && (kind === "trial" || ["Cancel", "Undecided"].includes(s.renewalDecision));
-  }).sort((a, b) => (a.hasTrial ? a.cancelBy ?? "" : a.nextRenewalDate ?? "").localeCompare(b.hasTrial ? b.cancelBy ?? "" : b.nextRenewalDate ?? ""));
+  const trialUrgency = (end: string | null) => {
+    if (!end) return "green";
+    const days = Math.ceil((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
+    return days <= 7 ? "red" : days <= 30 ? "yellow" : "green";
+  };
+  const due = upcomingDecisions(data.services, data.statuses, today, 7)
+    .filter((e) => e.kind === "trial" || ["Cancel", "Undecided"].includes(e.service.renewalDecision));
+  const overdue = overdueTrialDeadlines(data.services, data.statuses, today);
+  const riskTotals = moneyAtRisk(data.services, data.statuses, today);
+  const riskText = Object.entries(riskTotals).length
+    ? Object.entries(riskTotals).map(([currency, amount]) => formatMoney(amount, currency)).join(" + ")
+    : "";
+  const cancelledStatusId = data.statuses.find((s) => s.kind === "cancelled")?.id;
   const filtered = data.services.filter((s) =>
     (showCancelled || statuses.get(s.statusId)?.kind !== "cancelled") &&
     (!category || s.categoryId === category) && (!status || s.statusId === status) &&
@@ -38,6 +54,16 @@ export function Dashboard({ data, href }: { data: Snapshot; href: (params?: Reco
   const filterCount = [category, status, value, tag].filter(Boolean).length;
   const clear = () => { setSearch(""); setCategory(""); setStatus(""); setValue(""); setTag(""); setShowCancelled(false); };
   const ordered = <T extends { sortOrder: number }>(items: T[]) => [...items].sort((a, b) => a.sortOrder - b.sortOrder);
+  const breakdown = ordered(data.categories).map((c) => {
+    const members = data.services.filter((s) => s.categoryId === c.id);
+    const byCurrency = monthlyTotals(members.map((s) => ({
+      ...s, includeInMonthlyTotal: statuses.get(s.statusId)?.includeInMonthlyTotal ?? false,
+    })));
+    const peak = Object.values(byCurrency).reduce((max, amount) => Decimal.max(max, amount), new Decimal(0));
+    return { category: c, count: members.length, byCurrency, peak };
+  }).filter((row) => row.count > 0)
+    .sort((a, b) => b.peak.comparedTo(a.peak) || a.category.sortOrder - b.category.sortOrder);
+  const breakdownPeak = breakdown.reduce((max, row) => Decimal.max(max, row.peak), new Decimal(0));
 
   return (
     <>
@@ -55,18 +81,76 @@ export function Dashboard({ data, href }: { data: Snapshot; href: (params?: Reco
           <p>Annual plans spread over 12 months. One-time costs excluded.</p>
         </div>
         <div className="overview-stat"><span className="field-label">Active services</span><strong>{activeCount.toString().padStart(2, "0")}</strong><p>Tools in your current stack</p></div>
-        <div className="overview-stat"><span className="field-label">On trial</span><strong>{trialCount.toString().padStart(2, "0")}</strong><p>Try it. Then decide.</p></div>
+        <div className="overview-stat trial-stat">
+          <div className="trial-info">
+            <span className="field-label">On trial</span>
+            <strong>{trialCount.toString().padStart(2, "0")}</strong>
+            <p>Try it. Then decide.</p>
+          </div>
+          {trialServices.length > 0 && (
+            <div className="trial-list">
+              {trialServices.map((s) => (
+                <Link className={`trial-item urgency-${trialUrgency(s.trialEnd)}`} key={s.id} href={href({ service: s.id })} title={`${s.name} · trial ends ${displayDate(s.trialEnd)}`}>
+                  <span className="trial-ring"><ServiceLogo name={s.name} website={s.website} logoUrl={s.logoUrl} color={categories.get(s.categoryId)?.color ?? "#64748b"} /></span>
+                  <span className="trial-item-text">
+                    <span className="trial-item-name">{s.name}</span>
+                    <span className="trial-date">ends {shortDate(s.trialEnd)}</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
+
+      {overdue.length > 0 && (
+        <section className="cancel-alert" aria-label="Past cancel-by dates">
+          <WarningOctagonIcon size={24} weight="fill" />
+          <div className="cancel-alert-main">
+            <strong>Did you cancel? {overdue.length === 1 ? "A trial is" : `${overdue.length} trials are`} past the cancel-by date.</strong>
+            <div className="cancel-alert-list">
+              {overdue.map((s) => (
+                <div className="cancel-alert-item" key={s.id}>
+                  <span className="cancel-alert-name">{s.name}<small>cancel by was {displayDate(s.cancelBy)}</small></span>
+                  <span className="cancel-alert-actions">
+                    <button type="button" className="button secondary small" onClick={() => onUpdateService({ ...s, renewalDecision: "Keep", decidedOn: today }, `${s.name} marked as keeping`)}>I’m keeping it</button>
+                    {cancelledStatusId && <button type="button" className="button danger-outline small" onClick={() => onUpdateService({ ...s, statusId: cancelledStatusId }, `${s.name} marked cancelled`)}>Mark cancelled</button>}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {due.length > 0 ? (
         <section className="attention-bar" aria-label="Upcoming decisions">
           <CalendarBlankIcon size={23} />
-          <div><strong>{due.length} {due.length === 1 ? "decision needs" : "decisions need"} your attention</strong>
-            <p>{due.slice(0, 2).map((s) => `${s.name} · ${s.hasTrial ? "cancel by" : "renews"} ${displayDate(s.hasTrial ? s.cancelBy : s.nextRenewalDate)}`).join("  /  ")}{due.length > 2 ? ` · +${due.length - 2} more` : ""}</p>
+          <div><strong>{due.length} {due.length === 1 ? "decision needs" : "decisions need"} your attention{riskText ? ` · ${riskText} at risk` : ""}</strong>
+            <p>{due.slice(0, 2).map((e) => `${e.service.name} · ${e.kind === "trial" ? "cancel by" : "renews"} ${displayDate(e.date)}`).join("  /  ")}{due.length > 2 ? ` · +${due.length - 2} more` : ""}</p>
           </div>
-          <Link href={href({ service: due[0].id })}>Review next <ArrowRightIcon size={18} /></Link>
+          <Link href={href({ service: due[0].service.id })}>Review next <ArrowRightIcon size={18} /></Link>
         </section>
       ) : <div className="all-clear"><CheckCircleIcon size={20} />No decisions due in the next 7 days.</div>}
+
+      {breakdown.length > 0 && (
+        <section className="category-breakdown" aria-labelledby="category-heading">
+          <div className="section-heading">
+            <div className="heading-with-count"><h2 id="category-heading">Spend by category</h2><span>{breakdown.length}</span></div>
+            <span className="breakdown-hint">Select a category to filter your services</span>
+          </div>
+          <div className="breakdown-list">
+            {breakdown.map(({ category: c, count, byCurrency, peak }) => (
+              <button key={c.id} type="button" className="breakdown-row" aria-pressed={category === c.id}
+                onClick={() => { setCategory(category === c.id ? "" : c.id); setFiltersOpen(true); }}>
+                <span className="breakdown-name"><i style={{ background: c.color }} />{c.name}<small>{count} {count === 1 ? "service" : "services"}</small></span>
+                <span className="breakdown-bar" aria-hidden="true"><i style={{ width: `${breakdownPeak.isZero() ? 0 : peak.div(breakdownPeak).mul(100).toNumber()}%`, background: c.color }} /></span>
+                <span className="breakdown-total">{Object.entries(byCurrency).map(([cur, amount]) => formatMoney(amount, cur)).join(" + ")}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="subscriptions" aria-labelledby="services-heading">
         <div className="section-heading">
