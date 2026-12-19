@@ -63,7 +63,12 @@ To use your own Neon database instead of demo data:
    ```
 
 BizMoney uses port 3001 so it can run alongside other apps on port 3000.
-Without `DATABASE_URL`, the app falls back to demo mode.
+Without `DATABASE_URL`, visitors see a welcome page — they click
+**Enter demo** or open `/?demo=1` to explore the sample data.
+
+Note: database-backed mode currently only loads under `npm run dev`.
+A production `npm run build && npm run start` build shows the welcome/demo
+flow until admin login is added, so friends should use `npm run dev`.
 
 ## What to check
 

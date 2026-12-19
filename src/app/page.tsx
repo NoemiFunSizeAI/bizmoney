@@ -33,7 +33,7 @@ function Welcome({ error }: { error?: string }) {
         <p>One place for every subscription your businesses pay for. Know what it costs, what renews next, and what’s worth keeping.</p>
         {error && <p className="error-banner" role="alert">{error}</p>}
         <form action="/" method="get"><button name="demo" value="1" className="button primary">Enter demo<ArrowRightIcon size={19} /></button></form>
-        <p className="helper">12 sample services. No email or password needed.</p>
+        <p className="helper">14 sample services. No email or password needed.</p>
         <details className="connection-help"><summary>Connect my own database</summary><p>Add your Neon connection string as <code>DATABASE_URL</code> in <code>.env.local</code>. Then run <code>npm run db:migrate</code> and <code>npm run db:seed</code>, restart the dev server, and reload this page. Private database access is local until admin login is added.</p></details>
       </div>
       <footer>A little clarity for your business.</footer>
