@@ -1,16 +1,30 @@
-# BizMoney foundation
+# BizMoney
 
-Next.js, TypeScript, Tailwind CSS, Neon Postgres, and Drizzle. The only page is a
-database check; the product strategy is in [STRATEGY.md](STRATEGY.md).
+A subscription-tracking dashboard for the software your businesses pay for.
+Next.js, TypeScript, Tailwind CSS, Neon Postgres, and Drizzle.
+The product strategy is in [STRATEGY.md](STRATEGY.md).
+
+## Screens
+
+- **Overview** — monthly-equivalent spend, active service count, spend by
+  category, trial urgency rings, filters, search, and the "Did you cancel?"
+  escalation banner for overdue trial cancel-by dates.
+- **Renewals** — two-month calendar with service logos, money-at-risk total,
+  and an upcoming list with inline Keep / Cancel / Downgrade / Undecided
+  decisions.
+- **Reports** — accountant-friendly spend statements with CSV export and a
+  print stylesheet; group by business tag for client cost documentation.
+- **Guide** — in-app tour and reference for every screen.
+- **Settings** — editable categories, business tags, and statuses, plus demo
+  reset in demo mode.
 
 ## Try it without a database
 
-Run `npm run dev`, open **http://localhost:3001**, and click **Enter demo**.
-The demo shows all 12 sample services and the $73 monthly total with no email,
-password, or database connection. **Exit demo** returns to the welcome page.
-The demo uses the same sample definitions as the database seed and the same cost
-calculation and table as the real data page. Demo access is not authentication;
-it only displays public test fixtures and never queries your database.
+Run `npm run dev` (or `npm run build && npm run start`), then open
+**http://localhost:3001/?demo=1**. Demo mode runs entirely in the browser —
+no email, password, or database needed. Changes persist in localStorage and
+can be reset from Settings → Demo workspace. Demo access is not
+authentication; it only displays public test fixtures.
 
 ## Connect and run
 
@@ -38,25 +52,21 @@ Requires Node.js 22+ and npm.
    npm run dev
    ```
 
-5. Open **http://localhost:3001** and click **Reload data**. Restart the dev server
-   after changing `.env.local`.
-
-BizMoney uses port 3001 so it can run alongside MomentumOS on port 3000.
+BizMoney uses port 3001 so it can run alongside other apps on port 3000.
+Without `DATABASE_URL`, the app falls back to demo mode.
 
 ## What to check
 
-With a fresh seed, the page shows **12 services** and **$73.00 USD / month**.
+With a fresh seed, the dashboard shows **14 sample services** across all
+categories, including trials at several urgency levels, an annual plan, a
+cancelled service, and a paused service.
 
 - Canva stores **$120 annually**, displayed as **$10 monthly**.
-- Runway and ElevenLabs are free trials ending **5 and 9 days after seeding**.
-  Their cancel-by dates default to two days earlier. Future prices are stored
-  separately from the current zero cost.
-- Cancelled Zapier and paused Notion remain visible with their normalized plan
-  costs, but **In total** says no.
-- Affinity stores a **$69 one-time purchase** and contributes **$0 monthly**.
-- Make is **Cancel pending**, so its $9 still counts until cancellation.
-- BizMoney tracks itself at $0. All eight categories and four business tags are
-  represented; some services have multiple tags.
+- Trials ending soon show urgency rings (red ≤ 7 days, yellow ≤ 30 days,
+  green beyond); cancel-by dates default to two days before trial end.
+- Cancelled and paused services stay visible but are excluded from totals.
+- One-time purchases contribute **$0 monthly**.
+- Payment method is a nickname only — never store card or bank numbers.
 
 Prices and plans are illustrative. Re-running the seed preserves existing
 services and edits and does not duplicate the samples or move their trial dates.
@@ -78,9 +88,6 @@ services and edits and does not duplicate the samples or move their trial dates.
   exchange-rate conversion.
 - A database trigger defaults a missing trial cancel-by date to trial end minus
   two days, including inserts made through Studio.
-- Payment method is only an optional nickname. The field rejects more than four
-  digits, including digits separated by spaces or punctuation. Never put card or
-  bank numbers in notes or any other field.
 - Lookup deletion is restricted while services reference it. Removing a service
   cleans up its tag links.
 
@@ -98,7 +105,6 @@ npm run build
 Committed SQL migrations include the trial default trigger. Use migrations rather
 than `drizzle-kit push` so that trigger is installed.
 
-This step only supplies the foundation and local test page. Authentication,
-editing screens, reminders, automatic renewal advancement, logo fetching/upload,
-and deployment are later work. Renewal fields are ready for that logic; this
-version does not advance dates. The test page has no login yet, so keep it local.
+Still ahead: admin login, email reminders (Resend + scheduled job), automatic
+renewal-date advancement, and Vercel/Neon deployment. Renewal fields are ready
+for that logic; this version does not advance dates.
