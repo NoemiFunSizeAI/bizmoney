@@ -30,10 +30,20 @@ authentication; it only displays public test fixtures.
 
 Requires Node.js 22+ and npm.
 
-1. Run `npm install`.
-2. Open `.env.local` in the project root (beside `package.json`). If missing, copy
+```sh
+git clone https://github.com/NoemiFunSizeAI/bizmoney.git
+cd bizmoney
+npm install
+npm run dev
+```
+
+Then open **http://localhost:3001/?demo=1** — no database or account needed.
+
+To use your own Neon database instead of demo data:
+
+1. Open `.env.local` in the project root (beside `package.json`). If missing, copy
    `.env.example` to `.env.local`.
-3. In your existing Neon project's **Connect** dialog, copy the Postgres connection
+2. In your existing Neon project's **Connect** dialog, copy the Postgres connection
    string and paste it between the quotes:
 
    ```env
@@ -44,7 +54,7 @@ Requires Node.js 22+ and npm.
    app. Optionally set `DATABASE_URL_UNPOOLED` to Neon's direct connection string
    for migration commands. Both are server secrets; never use `NEXT_PUBLIC_`.
    `.env.local` is ignored by Git. Do not paste credentials into chat or commit them.
-4. Create the tables and add the samples:
+3. Create the tables and add the samples:
 
    ```sh
    npm run db:migrate
