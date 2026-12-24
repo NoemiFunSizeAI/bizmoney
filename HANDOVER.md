@@ -156,6 +156,12 @@ grows:
 
 ## 6. Conventions to follow
 
+- **`DECISIONS.md` is the time capsule.** It logs every user-facing
+  decision with the date and the user's own words. Read it before
+  changing anything user-visible — several features exist because they
+  were explicitly requested (see "Protected requests" at the top).
+  Append a dated entry for each new decision.
+
 - Design tokens live in `:root` in `globals.css` (canvas `#f5f7f6`,
   accent teal, Manrope). No gradients, no neon, calm banking-app feel —
   see `DESIGN.md`.
